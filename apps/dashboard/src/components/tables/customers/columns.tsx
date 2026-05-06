@@ -29,11 +29,11 @@ import { getWebsiteLogo } from "@/utils/logos";
 export type Customer = RouterOutputs["customers"]["get"]["data"][number];
 
 const NameCell = memo(
-  ({ name, website }: { name: string | null; website: string | null }) => {
+  ({ name, website, logoUrl }: { name: string | null; website: string | null; logoUrl: string | null }) => {
     if (!name) return "-";
 
-    // Logo from logo.dev based on website domain
-    const imageSrc = website ? getWebsiteLogo(website) : null;
+    // Prefer enriched logo URL, fall back to logo from logo.dev based on website domain
+    const imageSrc = logoUrl || (website ? getWebsiteLogo(website) : null);
 
     return (
       <div className="flex items-center space-x-2">
@@ -206,7 +206,7 @@ export const columns: ColumnDef<Customer>[] = [
         "w-[320px] min-w-[240px] md:sticky md:left-0 bg-background group-hover:bg-[#F2F1EF] group-hover:dark:bg-[#0f0f0f] z-20",
     },
     cell: ({ row }) => (
-      <NameCell name={row.original.name} website={row.original.website} />
+      <NameCell name={row.original.name} website={row.original.website} logoUrl={row.original.logoUrl} />
     ),
   },
   {
