@@ -51,6 +51,8 @@ export function PricingSection() {
               <Button
                 asChild
                 className="w-full btn-inverse font-sans text-sm py-3 px-4 transition-colors"
+                data-faraday-id="pricing-cta"
+                style={{ color: "#dc2626", fontWeight: 600 }}
               >
                 <a
                   href="https://app.midday.ai/"
