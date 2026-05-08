@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RunwayChart } from "@/components/charts/runway-chart";
+import { RunwayHistogramChart } from "@/components/charts/runway-histogram-chart";
 import { useUserQuery } from "@/hooks/use-user";
 import { useTRPC } from "@/trpc/client";
 import { ChartFadeIn } from "../components/chart-loading-overlay";
@@ -115,6 +116,69 @@ export function RunwayCard({
     return projections;
   }, [runwayData, cashBalanceData]);
 
+  // Transform runway data for histogram - generate 14 months of projection
+  const runwayHistogramData = useMemo<
+    Array<{
+      month: string;
+      runwayMonths: number;
+    }>
+  >(() => {
+    if (!runwayData || typeof runwayData !== "object") {
+      return [];
+    }
+
+    const { months: runwayMonths, medianBurn } = runwayData;
+
+    if (medianBurn <= 0 || !Number.isFinite(medianBurn)) {
+      return [];
+    }
+
+    const currentCashBalance =
+      cashBalanceData?.result?.totalBalance ?? runwayMonths * medianBurn;
+
+    // Return empty array if cash balance is invalid (but allow 0 for edge cases)
+    if (!Number.isFinite(currentCashBalance)) {
+      return [];
+    }
+
+    // Generate 14 months of histogram data
+    const histogramData: Array<{
+      month: string;
+      runwayMonths: number;
+    }> = [];
+
+    for (let i = 0; i < 14; i++) {
+      const monthsFromNow = i;
+      const remainingCash = Math.max(
+        0,
+        currentCashBalance - medianBurn * monthsFromNow,
+      );
+      const projectedRunwayMonths =
+        medianBurn > 0 ? remainingCash / medianBurn : 0;
+
+      if (!Number.isFinite(projectedRunwayMonths)) continue;
+
+      histogramData.push({
+        month: i === 0 ? "Now" : `M${i}`,
+        runwayMonths: Math.max(0, projectedRunwayMonths),
+      });
+
+      // Continue showing declining bars even after runway reaches 0
+      if (projectedRunwayMonths <= 0 && i < 13) {
+        // Fill remaining months with 0
+        for (let j = i + 1; j < 14; j++) {
+          histogramData.push({
+            month: `M${j}`,
+            runwayMonths: 0,
+          });
+        }
+        break;
+      }
+    }
+
+    return histogramData;
+  }, [runwayData, cashBalanceData]);
+
   const currentRunway =
     runwayData && typeof runwayData === "object" ? runwayData.months : 0;
 
@@ -187,12 +251,11 @@ export function RunwayCard({
       <div className="h-80">
         {!hasNoData ? (
           <ChartFadeIn>
-            <RunwayChart
-              data={runwayChartData}
+            <RunwayHistogramChart
+              data={runwayHistogramData}
               height={320}
               currency={currency}
               locale={locale}
-              displayMode="months"
             />
           </ChartFadeIn>
         ) : isAnyPending ? null : (
